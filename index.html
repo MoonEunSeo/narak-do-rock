@@ -77,6 +77,21 @@ button:disabled{opacity:.45;cursor:default}
 .hist li{background:var(--deep);border-radius:12px;padding:10px 14px}
 .hist .w{font:26px/1.1 var(--hand)}
 .hist .q{font-size:14px;opacity:.85;overflow-wrap:anywhere}
+.stage{display:none;margin:0 0 12px}.stage.on{display:block}
+.big1{position:relative;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:4/3;max-height:42vh;margin:0 auto 8px}
+.big1 video{width:100%;height:100%;object-fit:cover}
+.strip{display:flex;gap:6px;overflow-x:auto;padding-bottom:2px}
+.tile{position:relative;flex:0 0 92px;aspect-ratio:3/4;border-radius:12px;overflow:hidden;background:var(--ink)}
+.strip.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr))}
+.strip.grid .tile{flex:none}
+.tile video,.big1 video{display:block;width:100%;height:100%;object-fit:cover;background:var(--ink)}
+.mirror{transform:scaleX(-1)}
+.tile span,.big1 span{position:absolute;left:6px;bottom:6px;background:rgba(0,0,0,.55);color:#fff;font-size:12px;font-weight:700;border-radius:6px;padding:1px 6px}
+.big1 span{font-size:15px;left:10px;bottom:10px}
+.ctl{display:flex;gap:6px;margin-top:6px}.ctl button{flex:1;min-height:40px;font-size:14px;padding:6px}
+.ctl button[aria-pressed=false]{background:var(--ink);color:#fff}
+.vt{display:flex;align-items:center;gap:10px;margin-top:12px;font-weight:700}
+.vt input{width:24px;height:24px;accent-color:var(--ink)}
 .toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;font-weight:700;opacity:0;pointer-events:none;transition:opacity .2s;max-width:90vw;text-align:center;z-index:9}
 .toast.on{opacity:1}
 .status{font-size:13px;opacity:.85;text-align:center;margin-top:16px}
@@ -90,9 +105,15 @@ button:disabled{opacity:.45;cursor:default}
   <svg class="hole" viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="46" rx="28" ry="12" fill="#1a0a0e"/><ellipse cx="32" cy="44" rx="20" ry="7" fill="#000"/><g transform="rotate(-18 32 22)"><rect x="22" y="6" width="22" height="18" rx="2" fill="#ffe45c"/><path d="M26 13h14M26 18h9" stroke="#1a0a0e" stroke-width="2" stroke-linecap="round"/></g><path d="M14 40q-4-6 2-10M50 40q4-6-2-10" stroke="#fff" stroke-width="2.5" fill="none" stroke-linecap="round"/></svg>
 </header>
 
+<div class="stage" id="stage">
+  <div class="big1" id="big1" hidden></div>
+  <div class="strip" id="strip"></div>
+  <div class="ctl"><button type="button" id="bMic" aria-pressed="true">마이크 켜짐</button><button type="button" id="bCam" aria-pressed="true">카메라 켜짐</button></div>
+</div>
 <section id="home" class="on">
   <label for="nm">내 닉네임</label>
   <input id="nm" maxlength="10" placeholder="예: 나락왕" autocomplete="off">
+  <label class="vt" for="vid"><input type="checkbox" id="vid" checked> 영상통화로 하기 (카메라·마이크 사용)</label>
   <div id="joinBox" hidden>
     <div class="card"><b>초대받은 방</b><div class="code" id="jcode"></div></div>
     <button class="big" id="join" type="button">입장하기</button>
@@ -106,7 +127,7 @@ button:disabled{opacity:.45;cursor:default}
   </div>
   <div class="card">
     <b>이렇게 놀아요</b>
-    <p class="hint">1. 방장이 링크를 단톡방이나 DM에 뿌려요. 2. 30초 동안 다 같이 쪽지에 단어를 써요. 3. 쪽지가 섞여서 한 명씩 차례가 와요. 내 차례엔 나만 쪽지를 못 봐요. 4. 음성이나 채팅으로 열심히 설명하는 동안 나머지는 나락/세이프 투표. 5. 정답 공개 후 나락이면 박제 카드 저장해서 인스타에 올리기.</p>
+    <p class="hint">1. 방장이 링크를 단톡방이나 DM에 뿌려요. 2. 30초 동안 다 같이 쪽지에 단어를 써요. 3. 쪽지가 섞여서 한 명씩 차례가 와요. 내 차례엔 나만 쪽지를 못 봐요. 4. 영상통화로 얼굴 보면서 열심히 설명하는 동안 나머지는 나락/세이프 투표. 5. 정답 공개 순간 얼굴이 찍혀서 박제 카드가 돼요. 같은 자리에 모여 있으면 하울링 안 나게 마이크는 꺼주세요.</p>
   </div>
 </section>
 
@@ -166,6 +187,7 @@ button:disabled{opacity:.45;cursor:default}
   <img id="shot" class="shot" alt="나락 박제 카드">
   <div class="row" style="margin-top:10px">
     <button id="save" type="button">박제 카드 저장</button>
+    <button id="retake" type="button" class="ghost" hidden>지금 얼굴로 다시 찍기</button>
     <button id="shareImg" type="button" hidden>인스타로 공유</button>
   </div>
   <p class="hint">저장이 안 되면 이미지를 길게 눌러 사진에 저장하세요.</p>
@@ -207,6 +229,7 @@ let V=null;         // what I see
 let deadline=0;
 const conns=new Map(); // host: playerId -> conn
 const audio=new Map(); // aid -> blob url
+let local=null,videoMode=true;const calls=new Map(),streams=new Map(),vids=new Map(); // pid->call, playerId->stream, playerId->video
 
 $("#nm").value=myName;
 $("#nm").addEventListener("input",e=>{myName=e.target.value.trim();ls.set("nr_name",myName)});
@@ -225,9 +248,10 @@ function makeRoom(){
   code=mkCode();isHost=true;status("방 여는 중…");
   peer=new Peer("narak-"+code,peerOpts);
   peer.on("open",()=>{
-    G={phase:"lobby",players:[{id:ME,name:myName,on:true}],round:0,notes:{},order:[],turn:0,votes:{},msgs:[],results:[],ends:0};
+    G={phase:"lobby",players:[{id:ME,name:myName,on:true,pid:peer.id}],round:0,notes:{},order:[],turn:0,votes:{},msgs:[],results:[],ends:0};
     status("");history.replaceState(null,"","?room="+code+(PS?"&ps="+PS:""));push();
   });
+  peer.on("call",onCall);
   peer.on("connection",c=>{
     c.on("data",d=>hostRecv(c,d));
     c.on("close",()=>{const p=G&&G.players.find(p=>p.id===c._pid);if(p){p.on=false;conns.delete(p.id);push()}});
@@ -239,13 +263,14 @@ function joinRoom(c){
   if(needName())return;
   code=c.toUpperCase();isHost=false;status("방에 들어가는 중…");
   peer=new Peer(undefined,peerOpts);
+  peer.on("call",onCall);
   peer.on("open",()=>connectHost());
   peer.on("error",e=>{if(e.type==="peer-unavailable"){status("방을 못 찾았어요. 코드나 링크를 확인하세요.");show("home")}else status("연결 오류: "+e.type)});
   peer.on("disconnected",()=>{try{peer.reconnect()}catch(e){}});
 }
 function connectHost(){
   hostConn=peer.connect("narak-"+code,{reliable:true});
-  hostConn.on("open",()=>{status("");hostConn.send({t:"join",id:ME,name:myName});if(!roomQ)history.replaceState(null,"","?room="+code+(PS?"&ps="+PS:""))});
+  hostConn.on("open",()=>{status("");hostConn.send({t:"join",id:ME,name:myName,pid:peer.id});if(!roomQ)history.replaceState(null,"","?room="+code+(PS?"&ps="+PS:""))});
   hostConn.on("data",d=>{
     if(d.t==="state"){V=d.s;deadline=Date.now()+(V.endsIn||0);render()}
     else if(d.t==="voice")gotVoice(d);
@@ -259,7 +284,8 @@ function hostRecv(c,d){
   if(d.t==="join"){
     c._pid=d.id;conns.set(d.id,c);
     const p=G.players.find(p=>p.id===d.id);
-    if(p){p.on=true;p.name=String(d.name).slice(0,10)}else G.players.push({id:d.id,name:String(d.name).slice(0,10),on:true});
+    const pid=String(d.pid||"").slice(0,64);
+    if(p){p.on=true;p.name=String(d.name).slice(0,10);p.pid=pid}else G.players.push({id:d.id,name:String(d.name).slice(0,10),on:true,pid});
     push();return;
   }
   if(c._pid)act(c._pid,d);
@@ -315,7 +341,7 @@ function reveal(){
 }
 function viewFor(pid){
   const c=G.order[G.turn];
-  const v={phase:G.phase,code,host:ME,players:G.players.map(p=>({id:p.id,name:p.name,on:p.on,ok:G.phase==="write"&&!!G.notes[p.id]})),round:G.round,
+  const v={phase:G.phase,code,host:ME,players:G.players.map(p=>({id:p.id,name:p.name,on:p.on,pid:p.pid,ok:G.phase==="write"&&!!G.notes[p.id]})),round:G.round,
     endsIn:Math.max(0,G.ends-Date.now()),results:G.results,turn:G.turn,total:G.order.length,votes:G.votes};
   if(c&&(G.phase==="describe"||G.phase==="reveal")){
     const hide=G.phase==="describe"&&pid===c.d;
@@ -341,8 +367,16 @@ function gotVoice(d){
 }
 let rec=null,chunks=[],sr=null,srText="",recT=null,stream=null;
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const micLabel=()=>videoMode?"꾹 누르고 명언 받아쓰기":"꾹 누르고 말하기";
+let sttOnly=false;
+function sttStart(){
+  if(!SR)return;try{sr=new SR();sr.lang="ko-KR";sr.interimResults=true;sr.continuous=true;srText="";
+    sr.onresult=ev=>{let fin="",tmp="";for(let i=ev.resultIndex;i<ev.results.length;i++){const r=ev.results[i];if(r.isFinal)fin+=r[0].transcript;else tmp+=r[0].transcript}srText+=fin;$("#live").dataset.i=tmp;$("#live").textContent=(srText+" "+tmp).trim()};
+    sr.onerror=()=>{};sr.start()}catch(err){sr=null}
+}
 async function micDown(e){
-  e.preventDefault();if(rec)return;
+  e.preventDefault();if(rec||sttOnly)return;
+  if(videoMode){if(!SR)return;sttOnly=true;$("#live").textContent="";$("#live").dataset.i="";sttStart();$("#mic").classList.add("rec");$("#mic").textContent="받아쓰는 중… 손 떼면 채팅에 올라가요";recT=setTimeout(micUp,20000);return}
   try{stream=stream||await navigator.mediaDevices.getUserMedia({audio:true})}catch(err){toast("마이크를 허용해야 음성을 보낼 수 있어요. 채팅으로도 돼요");return}
   const mime=["audio/webm;codecs=opus","audio/mp4","audio/webm"].find(m=>window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(m))||"";
   try{rec=new MediaRecorder(stream,mime?{mimeType:mime}:{})}catch(err){toast("이 브라우저는 녹음이 안 돼요. 채팅으로 설명해주세요");return}
@@ -362,10 +396,13 @@ async function micDown(e){
     sr.onerror=()=>{};sr.start()}catch(err){sr=null}}
 }
 function micUp(){
-  clearTimeout(recT);if(!rec)return;
+  clearTimeout(recT);
+  if(sttOnly){sttOnly=false;try{sr&&sr.stop()}catch(e){}sr=null;$("#mic").classList.remove("rec");$("#mic").textContent=micLabel();
+    setTimeout(()=>{const t=(srText+" "+($("#live").dataset.i||"")).trim();$("#live").textContent="";$("#live").dataset.i="";if(t)send({t:"chat",text:t,k:"stt"})},400);return}
+  if(!rec)return;
   try{rec.stop()}catch(e){}
   try{sr&&sr.stop()}catch(e){}sr=null;
-  $("#mic").classList.remove("rec");$("#mic").textContent="꾹 누르고 말하기";
+  $("#mic").classList.remove("rec");$("#mic").textContent=micLabel();
 }
 $("#mic").addEventListener("pointerdown",micDown);
 ["pointerup","pointercancel","pointerleave"].forEach(ev=>$("#mic").addEventListener(ev,micUp));
@@ -396,7 +433,7 @@ function render(){
     $("#dnote").classList.toggle("hid",me);
     $("#dword").textContent=me?"나는 못 봄":c.w;
     $("#dby").textContent=me?"":`${c.an}의 쪽지`;
-    $("#meBox").hidden=!me;$("#voteBox").hidden=me;$("#done").hidden=!(me||amHost);
+    $("#meBox").hidden=!me;$("#mic").hidden=videoMode&&!SR;if(!$("#mic").classList.contains("rec"))$("#mic").textContent=micLabel();$("#voteBox").hidden=me;$("#done").hidden=!(me||amHost);
     $("#sayIn").placeholder=me?"설명 채팅으로 치기":"반응 채팅 (설명하는 사람한텐 안 보여요)";
     const my=V.votes[ME];$$("#voteBox button").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.v===my)));
     renderTally();renderFeed();
@@ -408,7 +445,8 @@ function render(){
     $("#rcount").textContent=`나락 ${r.n}표 · 세이프 ${r.s}표`;
     $("#next").hidden=!amHost;$("#rwait").hidden=amHost;
     $("#next").textContent=V.turn+1<V.total?"다음 차례":"결과 보기";
-    if(key!==lastPhaseKey)drawCard(r);
+    $("#retake").hidden=!videoMode;
+    if(key!==lastPhaseKey){photo=null;drawCard(r);if(videoMode){const d=r.d;setTimeout(()=>{if(V.phase==="reveal"&&V.results.at(-1)===r||V.results.at(-1)&&V.results.at(-1).d===d){photo=grab(d);if(photo)drawCard(V.results.at(-1))}},1200)}}
   }
   if(ph==="end"){
     const cnt={};V.players.forEach(p=>cnt[p.name]=0);V.results.forEach(r=>{if(r.narak)cnt[r.dn]=(cnt[r.dn]||0)+1});
@@ -417,6 +455,7 @@ function render(){
     $("#again").hidden=!amHost;
   }
   lastPhaseKey=key;
+  meshSync();renderStage();
 }
 function renderTally(){
   const vs=Object.values(V.votes||{}),n=vs.filter(v=>v==="narak").length,s=vs.length-n;
@@ -436,9 +475,72 @@ setInterval(()=>{
 },250);
 
 /* ---------- ui events ---------- */
-$("#make").addEventListener("click",makeRoom);
-$("#join").addEventListener("click",()=>joinRoom(roomQ));
-$("#codeF").addEventListener("submit",e=>{e.preventDefault();const c=$("#codeIn").value.trim();if(c.length===4)joinRoom(c);else toast("코드는 4글자예요")});
+async function getMedia(){
+  videoMode=$("#vid").checked;if(!videoMode)return;
+  try{local=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:640},height:{ideal:480}},audio:{echoCancellation:true,noiseSuppression:true}})}
+  catch(e){toast("카메라를 못 켰어요. 화면 없이 참여해요");local=blankStream()}
+  streams.set(ME,local);
+}
+function blankStream(){
+  const c=document.createElement("canvas");c.width=320;c.height=240;const x=c.getContext("2d");
+  const paint=()=>{x.fillStyle="#1a0a0e";x.fillRect(0,0,320,240);x.fillStyle="#ffe45c";x.font="bold 40px sans-serif";x.textAlign="center";x.fillText(myName||"?",160,135)};paint();setInterval(paint,1000);
+  return c.captureStream(1);
+}
+$("#make").addEventListener("click",async()=>{if(needName())return;await getMedia();makeRoom()});
+$("#join").addEventListener("click",async()=>{if(needName())return;await getMedia();joinRoom(roomQ)});
+$("#codeF").addEventListener("submit",async e=>{e.preventDefault();const c=$("#codeIn").value.trim();if(c.length!==4){toast("코드는 4글자예요");return}if(needName())return;await getMedia();joinRoom(c)});
+$("#bMic").addEventListener("click",()=>{if(!local)return;const t=local.getAudioTracks();const on=!(t[0]&&t[0].enabled);t.forEach(k=>k.enabled=on);$("#bMic").setAttribute("aria-pressed",String(on));$("#bMic").textContent=on?"마이크 켜짐":"마이크 꺼짐"});
+$("#bCam").addEventListener("click",()=>{if(!local)return;const t=local.getVideoTracks();const on=!(t[0]&&t[0].enabled);t.forEach(k=>k.enabled=on);$("#bCam").setAttribute("aria-pressed",String(on));$("#bCam").textContent=on?"카메라 켜짐":"카메라 꺼짐"});
+
+/* ---------- video mesh ---------- */
+function onCall(c){
+  if(!videoMode){c.close();return}
+  c.answer(local);hookCall(c);
+}
+function hookCall(c){
+  calls.set(c.peer,c);
+  c.on("stream",st=>{const pl=V&&V.players.find(p=>p.pid===c.peer);if(pl){streams.set(pl.id,st);renderStage()}else{c._st=st}});
+  c.on("close",()=>{calls.delete(c.peer)});c.on("error",()=>{calls.delete(c.peer)});
+}
+function meshSync(){
+  if(!videoMode||!local||!V||!peer||!peer.id)return;
+  V.players.forEach(p=>{
+    if(p.id===ME||!p.on||!p.pid)return;
+    const c=calls.get(p.pid);
+    if(c){if(c._st&&!streams.has(p.id)){streams.set(p.id,c._st)}return}
+    if(peer.id<p.pid){try{const nc=peer.call(p.pid,local);if(nc)hookCall(nc)}catch(e){}}
+  });
+}
+function vidFor(id){
+  let v=vids.get(id);const st=streams.get(id);
+  if(!v){v=document.createElement("video");v.autoplay=true;v.playsInline=true;v.setAttribute("playsinline","");if(id===ME){v.muted=true;v.classList.add("mirror")}vids.set(id,v)}
+  if(st&&v.srcObject!==st){v.srcObject=st}
+  return v;
+}
+function tile(id,name,cls){
+  const d=document.createElement("div");d.className=cls;const v=vidFor(id);d.appendChild(v);
+  const sp=document.createElement("span");sp.textContent=name+(id===ME?" (나)":"");d.appendChild(sp);
+  v.play&&v.play().catch(()=>{});return d;
+}
+let stageSig="";
+function renderStage(){
+  const st=$("#stage");if(!videoMode||!V){st.classList.remove("on");return}
+  st.classList.add("on");
+  const on=V.players.filter(p=>p.on&&streams.has(p.id));
+  const bigId=(V.phase==="describe"||V.phase==="reveal")&&V.cur?V.cur.d:null;
+  const sig=[bigId,V.phase==="lobby"||V.phase==="end",...on.map(p=>p.id+(streams.get(p.id)||{}).id)].join("|");
+  if(sig===stageSig)return;stageSig=sig;
+  const b=$("#big1"),s=$("#strip");
+  b.hidden=!bigId;b.replaceChildren();s.replaceChildren();
+  if(bigId){const p=V.players.find(p=>p.id===bigId);if(p&&streams.has(bigId))b.appendChild(tile(bigId,p.name,""));else b.hidden=true}
+  s.classList.toggle("grid",V.phase==="lobby"||V.phase==="end");
+  on.filter(p=>p.id!==bigId).forEach(p=>s.appendChild(tile(p.id,p.name,"tile")));
+}
+function grab(id){
+  const v=vids.get(id);if(!v||!v.videoWidth)return null;
+  const c=document.createElement("canvas");c.width=v.videoWidth;c.height=v.videoHeight;const x=c.getContext("2d");
+  if(id===ME){x.translate(c.width,0);x.scale(-1,1)}x.drawImage(v,0,0);return c;
+}
 $("#start").addEventListener("click",()=>send({t:"start"}));
 $("#again").addEventListener("click",()=>send({t:"start"}));
 $("#copy").addEventListener("click",async()=>{try{await navigator.clipboard.writeText(link());toast("링크 복사했어요")}catch(e){toast(link())}});
@@ -455,7 +557,8 @@ $("#next").addEventListener("click",()=>send({t:"next"}));
 window.addEventListener("beforeunload",e=>{if(isHost&&G&&G.phase!=="lobby"){e.preventDefault();e.returnValue=""}});
 
 /* ---------- card ---------- */
-let cardBlob=null;
+let cardBlob=null,photo=null;
+$("#retake").addEventListener("click",()=>{const r=V&&V.results.at(-1);if(!r)return;const g=grab(r.d);if(g){photo=g;drawCard(r)}else toast("화면이 안 잡혀요")});
 function wrap(x,text,max){const out=[];let line="";for(const ch of text){const t=line+ch;if(x.measureText(t).width>max&&line){out.push(line);line=ch.trim()?ch:""}else line=t}if(line)out.push(line);return out}
 function rr(x,a,b,w,h,r){x.beginPath();x.roundRect?x.roundRect(a,b,w,h,r):x.rect(a,b,w,h)}
 async function drawCard(c){
@@ -466,16 +569,24 @@ async function drawCard(c){
   const g=x.createRadialGradient(W/2,H+60,40,W/2,H+60,W*.8);g.addColorStop(0,"rgba(0,0,0,.75)");g.addColorStop(1,"rgba(0,0,0,0)");x.fillStyle=g;x.fillRect(0,0,W,H);
   x.textAlign="center";x.fillStyle="#fff";x.globalAlpha=.85;x.font='700 48px "Noto Sans KR",sans-serif';x.fillText("나락도 락이다",W/2,170);x.globalAlpha=1;
   x.font=`170px ${D}`;x.fillStyle=c.narak?"#ffe45c":"#fff";x.fillText(c.narak?`${c.dn} 나락`:`${c.dn} 생존`,W/2,350,W-120);
-  let y=430;const nw=760,nh=530;
-  x.save();x.translate(W/2,y+nh/2);x.rotate(-3*Math.PI/180);
+  let y=430;let nw=760,nh=530;
+  if(photo){
+    const pw=860,ph=620,py=430;
+    x.save();x.translate(W/2,py+ph/2);x.rotate(2*Math.PI/180);x.fillStyle="#fff";x.fillRect(-pw/2-24,-ph/2-24,pw+48,ph+120);
+    const sc=Math.max(pw/photo.width,ph/photo.height),sw=pw/sc,sh=ph/sc;
+    x.drawImage(photo,(photo.width-sw)/2,(photo.height-sh)/2,sw,sh,-pw/2,-ph/2,pw,ph);
+    x.fillStyle="#1a0a0e";x.font=`64px ${Hd}`;x.textAlign="left";x.fillText(c.narak?"나락 가는 순간":"살아남은 얼굴",-pw/2+10,ph/2+76);x.restore();
+    nw=460;nh=270;y=py+ph-110;
+    x.save();x.translate(W-nw/2-50,y+nh/2);x.rotate(-6*Math.PI/180);
+  } else {x.save();x.translate(W/2,y+nh/2);x.rotate(-3*Math.PI/180)}
   x.fillStyle="rgba(0,0,0,.25)";x.fillRect(-nw/2+10,-nh/2+22,nw,nh);x.fillStyle="#ffe45c";x.fillRect(-nw/2,-nh/2,nw,nh);
   x.strokeStyle="rgba(26,10,14,.12)";x.lineWidth=3;for(let ly=-nh/2+70;ly<nh/2;ly+=70){x.beginPath();x.moveTo(-nw/2,ly);x.lineTo(nw/2,ly);x.stroke()}
   x.fillStyle="rgba(255,255,255,.55)";x.save();x.rotate(4*Math.PI/180);x.fillRect(-110,-nh/2-30,220,60);x.restore();
-  x.fillStyle="#1a0a0e";let fs=240;x.font=`${fs}px ${Hd}`;let ln=wrap(x,c.w,nw-80);while(ln.length>1&&fs>150||ln.length>2&&fs>90){fs-=10;x.font=`${fs}px ${Hd}`;ln=wrap(x,c.w,nw-80)}
+  x.fillStyle="#1a0a0e";x.textAlign="center";let fs=photo?150:240;x.font=`${fs}px ${Hd}`;let ln=wrap(x,c.w,nw-80);while(ln.length>1&&fs>(photo?100:150)||ln.length>2&&fs>70){fs-=10;x.font=`${fs}px ${Hd}`;ln=wrap(x,c.w,nw-80)}
   ln.forEach((l,i)=>x.fillText(l,0,(i-(ln.length-1)/2)*fs*.95+fs*.3));
-  x.font=`54px ${Hd}`;x.textAlign="right";x.globalAlpha=.7;x.fillText(`${c.an}의 쪽지`,nw/2-30,nh/2-30);x.globalAlpha=1;x.restore();
-  y+=nh+100;
-  const q=c.quote?`“${c.quote}”`:"“...(말잇못)”";x.font=`94px ${Hd}`;const ql=wrap(x,q,W-240).slice(0,5);const lh=104,bh=ql.length*lh+90;
+  x.font=`${photo?40:54}px ${Hd}`;x.textAlign="right";x.globalAlpha=.7;x.fillText(`${c.an}의 쪽지`,nw/2-24,nh/2-20);x.globalAlpha=1;x.restore();
+  y+=nh+(photo?70:100);
+  const q=c.quote?`“${c.quote}”`:"“...(말잇못)”";x.font=`94px ${Hd}`;const ql=wrap(x,q,W-240).slice(0,photo?2:5);const lh=104,bh=ql.length*lh+90;
   x.fillStyle="#fff";rr(x,80,y,W-160,bh,40);x.fill();x.beginPath();x.moveTo(200,y);x.lineTo(240,y-40);x.lineTo(270,y);x.fill();
   x.fillStyle="#1a0a0e";x.textAlign="left";ql.forEach((l,i)=>x.fillText(l,130,y+40+lh*(i+.8)));
   x.font='700 32px "Noto Sans KR",sans-serif';x.fillStyle="#c8102e";x.textAlign="right";x.fillText(`${c.dn}의 설명`,W-120,y+bh-24);
@@ -484,7 +595,7 @@ async function drawCard(c){
   x.textAlign="left";x.fillStyle="#fff";x.font='700 42px "Noto Sans KR",sans-serif';x.fillText(`나락 ${c.n}표 · 세이프 ${c.s}표`,100,y);
   x.textAlign="right";x.font=`96px ${D}`;x.fillStyle="#ffe45c";x.fillText(pct+"%",W-100,y+10);
   y+=36;x.fillStyle="rgba(255,255,255,.25)";rr(x,100,y,W-200,36,18);x.fill();if(pct){x.fillStyle="#ffe45c";rr(x,100,y,Math.max(36,(W-200)*pct/100),36,18);x.fill()}
-  if(c.narak){x.save();x.translate(200,950);x.rotate(-12*Math.PI/180);x.strokeStyle=x.fillStyle="#ff2e4d";x.lineWidth=10;x.beginPath();x.arc(0,0,150,0,7);x.stroke();x.lineWidth=4;x.beginPath();x.arc(0,0,128,0,7);x.stroke();x.textAlign="center";x.font=`98px ${D}`;x.fillText("박제",0,34);x.restore()}
+  if(c.narak){x.save();x.translate(photo?W-200:200,photo?540:950);x.rotate(-12*Math.PI/180);x.strokeStyle=x.fillStyle="#ff2e4d";x.lineWidth=10;x.beginPath();x.arc(0,0,150,0,7);x.stroke();x.lineWidth=4;x.beginPath();x.arc(0,0,128,0,7);x.stroke();x.textAlign="center";x.font=`98px ${D}`;x.fillText("박제",0,34);x.restore()}
   x.textAlign="center";x.fillStyle="rgba(255,255,255,.8)";x.font='700 34px "Noto Sans KR",sans-serif';x.fillText(`${c.date}  #나락도락이다`,W/2,H-120);
   cardBlob=await new Promise(r=>cv.toBlob(r,"image/png"));
   const img=$("#shot");if(img._u)URL.revokeObjectURL(img._u);img._u=URL.createObjectURL(cardBlob);img.src=img._u;
